@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>llm-response-cache · stats</title>
+<style>
+  body { font-family: -apple-system, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; color: #1a1a1a; }
+  h1 { font-size: 1.4rem; }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 24px 0; }
+  .card { border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+  .card .label { font-size: 0.8rem; color: #666; }
+  .card .value { font-size: 1.6rem; font-weight: 600; }
+  input, button { font-size: 1rem; padding: 8px; }
+  input { width: 70%; }
+  #apiBase { width: 100%; margin-bottom: 16px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.85rem; }
+  td, th { text-align: left; padding: 6px; border-bottom: 1px solid #eee; }
+</style>
+</head>
+<body>
+  <h1>llm-response-cache</h1>
+  <input id="apiBase" placeholder="API base URL, e.g. https://your-app.up.railway.app" value="http://localhost:8000">
+  <button onclick="load()">Refresh stats</button>
+
+  <div class="grid" id="stats"></div>
+  <table id="recent"><thead><tr><th>Prompt</th><th>Hit?</th><th>Similarity</th></tr></thead><tbody></tbody></table>
+
+<script>
+async function load() {
+  const base = document.getElementById('apiBase').value.replace(/\/$/, '');
+  const res = await fetch(base + '/stats');
+  const data = await res.json();
+
+  document.getElementById('stats').innerHTML = `
+    <div class="card"><div class="label">Total requests</div><div class="value">${data.total_requests}</div></div>
+    <div class="card"><div class="label">Cache hit rate</div><div class="value">${data.hit_rate_pct}%</div></div>
+    <div class="card"><div class="label">Est. savings</div><div class="value">$${data.estimated_savings_usd}</div></div>
+    <div class="card"><div class="label">Avg hit latency</div><div class="value">${data.avg_hit_latency_ms}ms</div></div>
+  `;
+
+  const tbody = document.querySelector('#recent tbody');
+  tbody.innerHTML = data.recent_requests.map(r =>
+    `<tr><td>${r.prompt}</td><td>${r.cache_hit ? '✅' : '❌'}</td><td>${r.similarity?.toFixed(3) ?? '-'}</td></tr>`
+  ).join('');
+}
+load();
+</script>
+</body>
+</html>
