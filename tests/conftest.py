@@ -1,4 +1,3 @@
-import shutil
 import os
 import sys
 import pytest
@@ -7,15 +6,12 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from app import cache  # noqa: E402
 
-STORE_PATH = os.path.join(os.path.dirname(__file__), "..", "chroma_store")
-
 
 @pytest.fixture(autouse=True)
 def clean_store():
+    # Tests use an in-memory vector store (no disk writes at all), and get a
+    # brand-new empty one before and after every test.
+    cache.PERSIST_DIR = None
     cache.reset()
-    if os.path.exists(STORE_PATH):
-        shutil.rmtree(STORE_PATH)
     yield
     cache.reset()
-    if os.path.exists(STORE_PATH):
-        shutil.rmtree(STORE_PATH)

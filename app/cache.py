@@ -3,14 +3,16 @@ from sentence_transformers import SentenceTransformer
 
 from app.config import SIMILARITY_THRESHOLD
 
-# Everything below is lazy-initialized (created on first use, not at import
-# time). This matters for tests: it lets a test reset the store on disk and
-# be sure the next database connection is opened fresh against it, instead
-# of reusing a connection that was already open when the old files vanished.
 _embedder = None
 _client = None
 _collection = None
 _next_id = 0
+
+# Where to persist the vector store on disk when the real server runs.
+# Tests set this to None (see tests/conftest.py) so they use a fast
+# in-memory store instead -- this avoids file-permission/locking issues
+# some CI runners hit when writing chromadb's sqlite file to disk.
+PERSIST_DIR = "./chroma_store"
 
 
 def _get_embedder():
@@ -23,7 +25,10 @@ def _get_embedder():
 def _get_collection():
     global _client, _collection, _next_id
     if _collection is None:
-        _client = chromadb.PersistentClient(path="./chroma_store")
+        if PERSIST_DIR:
+            _client = chromadb.PersistentClient(path=PERSIST_DIR)
+        else:
+            _client = chromadb.EphemeralClient()
         _collection = _client.get_or_create_collection(name="llm_responses")
         _next_id = _collection.count()
     return _collection
@@ -73,7 +78,7 @@ def store(prompt: str, response: str):
 
 def reset():
     """Drops the in-memory handles so the next call opens a fresh connection.
-    Used by tests before/after wiping the on-disk store."""
+    Used by tests to guarantee a clean store between test cases."""
     global _client, _collection, _next_id
     _client = None
     _collection = None
