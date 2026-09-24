@@ -1,14 +1,11 @@
-from anthropic import Anthropic
+import google.generativeai as genai
 
-from app.config import ANTHROPIC_API_KEY, LLM_MODEL
+from app.config import GEMINI_API_KEY, LLM_MODEL
 
-_client = Anthropic(api_key=ANTHROPIC_API_KEY)
+genai.configure(api_key=GEMINI_API_KEY)
+_model = genai.GenerativeModel(LLM_MODEL)
 
 
 def call_llm(prompt: str) -> str:
-    message = _client.messages.create(
-        model=LLM_MODEL,
-        max_tokens=500,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return message.content[0].text
+    response = _model.generate_content(prompt)
+    return response.text
