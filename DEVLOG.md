@@ -156,6 +156,54 @@ not-quite-right cached answer.
 
 ---
 
+## [Stage: Production deploy, Railway] Cache hits slow in production despite working correctly
+
+**Issue:** Live deployment's `/chat` correctly returned `cache_hit: true` on
+repeated/paraphrased prompts, but `latency_ms` stayed around 10,000-12,000ms
+even on cache hits — nowhere near the ~9ms seen locally.
+
+**Investigation:** First hypothesis (one-time model-loading cost) was
+tested and ruled out — resent the identical prompt three times in a row;
+latency stayed consistently ~10-12s each time rather than dropping after
+the first call.
+
+**Root cause:** Every `/chat` call — hit or miss — has to embed the
+incoming prompt before it can even check the cache. That embedding step
+(`sentence-transformers`) is CPU-heavy. Railway's free/trial tier runs on a
+small slice of shared CPU, so this step alone consistently takes
+10-12 seconds there, versus milliseconds on local hardware. The cache
+lookup itself is not the bottleneck — the embedding step in front of it is.
+
+**Status:** Not fixed — documented and understood. Options for later:
+smaller/distilled embedding model to cut per-call CPU cost, or a paid tier
+with more CPU.
+
+**Concept:** **hosted compute tier changes your bottleneck.** A component
+that's negligible on a dev laptop (embedding a short string) can become the
+dominant cost on constrained/shared hosted CPU. Always profile on the
+actual deployment target before assuming a fix that worked locally holds
+in production — don't guess at a root cause, test it directly (as done
+here by resending the same request repeatedly to isolate one-time vs.
+per-call cost).
+
+---
+
+## [Stage: Production deploy, Railway] Deployed — public link live
+
+**Milestone:** Deployed successfully to Railway. Live URL:
+https://llm-response-cache-production.up.railway.app
+
+Verified via `/docs`:
+- `GET /` → `{"status": "ok", "service": "llm-response-cache"}`
+- `POST /chat` with a real prompt → correct Gemini response, `cache_hit: false`
+- Same prompt paraphrased → `cache_hit: true`, correct cached response returned
+
+**Concept:** end-to-end pipeline closed — version control (GitHub) → tests
+(pytest, GitHub Actions CI) → containerization (Docker) → continuous
+deployment (Railway auto-deploy on push) → public, shareable, working URL.
+
+---
+
 ## [Template for new entries]
 
 ```
