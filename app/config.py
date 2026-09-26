@@ -10,4 +10,4 @@ DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./cache.db")
 SIMILARITY_THRESHOLD = float(os.getenv("SIMILARITY_THRESHOLD", "0.92"))
 
 # Which Gemini model to call on a cache miss
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.0-flash")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-3.8-flash")
