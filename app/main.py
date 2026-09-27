@@ -1,7 +1,9 @@
 import time
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app import cache, db
@@ -18,6 +20,8 @@ app.add_middleware(
 
 db.init_db()
 
+STATIC_DIR = Path(__file__).parent / "static"
+
 
 class ChatRequest(BaseModel):
     prompt: str
@@ -32,6 +36,11 @@ class ChatResponse(BaseModel):
 
 @app.get("/")
 def root():
+    return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/health")
+def health():
     return {"status": "ok", "service": "llm-response-cache"}
 
 
