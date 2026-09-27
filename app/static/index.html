@@ -191,6 +191,13 @@ async function ask() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ prompt })
     });
+
+    if (res.status === 429) {
+      document.getElementById('answer').textContent = 'Too many requests -- please wait a minute and try again.';
+      result.classList.add('show');
+      return;
+    }
+
     const data = await res.json();
 
     const isHit = data.cache_hit;

@@ -1,10 +1,13 @@
 import time
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 
 from app import cache, db
 from app.llm_client import call_llm
@@ -17,6 +20,14 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Rate limiting: caps how many requests one visitor (by IP) can make per
+# minute. Not authentication -- the /chat endpoint stays open so the public
+# demo page works for anyone -- this just stops any single caller (or a
+# runaway loop) from burning through the real Gemini API quota.
+limiter = Limiter(key_func=get_remote_address)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 db.init_db()
 
@@ -45,7 +56,8 @@ def health():
 
 
 @app.post("/chat", response_model=ChatResponse)
-def chat(req: ChatRequest):
+@limiter.limit("10/minute")
+def chat(request: Request, req: ChatRequest):
     start = time.time()
 
     cached_response, similarity = cache.find_similar(req.prompt)
